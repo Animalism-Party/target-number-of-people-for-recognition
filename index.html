@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知名度の目標人数 計算機</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #fff8f2; font-family: sans-serif; padding: 1.5rem 1rem; max-width: 680px; margin: 0 auto; }
+h1.eac-title { font-size: 18px; font-weight: 500; margin: 0 0 0.25rem; color: #7a3030; }
+p.eac-sub { font-size: 14px; color: #b07060; margin: 0 0 1.5rem; }
+.eac-panel { background: #fdecd8; border-radius: 10px; padding: 1rem; }
+.eac-label { font-size: 13px; color: #9a5a45; margin: 0 0 8px; }
+.eac-note { font-size: 12px; color: #c09070; margin: 6px 0 0; }
+.eac-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 1rem; }
+.eac-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+input[type=number].eac-input { width: 100%; font-size: 20px; font-weight: 500; border: 1px solid #f0c8a8; border-radius: 8px; padding: 6px 10px; background: #fff8f2; color: #7a3030; outline: none; -webkit-appearance: none; }
+input[type=number].eac-input::placeholder { color: #e0c0a8; }
+input[type=number].eac-input:focus { border-color: #d94444; }
+input[type=number].eac-input-sm { width: 100%; max-width: 140px; font-size: 15px; border: 1px solid #f0c8a8; border-radius: 8px; padding: 7px 10px; background: #fff8f2; color: #7a3030; outline: none; -webkit-appearance: none; }
+input[type=number].eac-input-sm::placeholder { color: #e0c0a8; }
+input[type=number].eac-input-sm:focus { border-color: #d94444; }
+input[type=range].eac-range { flex: 1; accent-color: #d94444; height: 4px; cursor: pointer; }
+.eac-unit { font-size: 14px; color: #b07060; white-space: nowrap; }
+.eac-card { border-radius: 10px; padding: 1rem; text-align: center; }
+.eac-card-base { background: #fdecd8; }
+.eac-card-accent { background: #fce8e0; border: 2px solid #c0b0b0; }
+.eac-card-label { font-size: 12px; color: #b07060; margin: 0 0 6px; }
+.eac-card-value { font-size: 22px; font-weight: 500; }
+.eac-card-unit { font-size: 11px; color: #c09070; margin: 4px 0 0; }
+.eac-muted { color: #e0c4b0; }
+.eac-active-main { color: #7a3030; }
+.eac-active-accent { color: #d94444; }
+.eac-range-val { font-size: 15px; font-weight: 500; min-width: 52px; text-align: right; color: #7a3030; }
+.eac-range-val-sm { font-size: 15px; font-weight: 500; min-width: 44px; text-align: right; color: #7a3030; }
+#eac-progress-track { height: 12px; background: #f7d9b5; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+#eac-progress-bar { height: 100%; width: 0%; border-radius: 99px; background: #e0c4b0; transition: width 0.3s; }
+.eac-footer { font-size: 12px; color: #c09070; border-top: 1px solid #f0d4b8; padding-top: 1rem; line-height: 1.8; margin-top: 1.5rem; }
+.eac-progress-row { display: flex; justify-content: space-between; margin-top: 6px; flex-wrap: wrap; gap: 4px; }
+.eac-progress-row span { font-size: 12px; color: #b07060; }
+</style>
+</head>
+<body>
+
+<h1 class="eac-title">知名度の目標人数 計算機</h1>
+<p class="eac-sub">選挙当選に必要な知名度の目標人数を算出します</p>
+
+<div class="eac-grid-2">
+  <div class="eac-panel">
+    <p class="eac-label">前回の最低当選票数</p>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <input type="number" id="min-votes" class="eac-input" placeholder="例：400" min="1" max="100000" step="10" inputmode="numeric" />
+      <span class="eac-unit">票</span>
+    </div>
+  </div>
+  <div class="eac-panel">
+    <p class="eac-label">安全マージン</p>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <input type="range" id="margin" class="eac-range" min="0" max="100" value="25" step="5" oninput="document.getElementById('margin-out').textContent=this.value+'%';eacRecalc()" />
+      <span id="margin-out" class="eac-range-val-sm">25%</span>
+    </div>
+    <p class="eac-note">目標票数 = 最低当選票数 × (1 + マージン)</p>
+  </div>
+</div>
+
+<div class="eac-panel" style="margin-bottom:1rem;">
+  <p class="eac-label">あなたを知っている人が投票してくれる確率</p>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <input type="range" id="prob" class="eac-range" min="1" max="50" value="10" step="1" oninput="document.getElementById('prob-out').textContent=this.value+'%';eacRecalc()" />
+    <span id="prob-out" class="eac-range-val">10%</span>
+  </div>
+</div>
+
+<div class="eac-grid-3">
+  <div class="eac-card eac-card-base">
+    <p class="eac-card-label">最低当選票数</p>
+    <p id="card-min" class="eac-card-value eac-muted">—</p>
+    <p class="eac-card-unit">票</p>
+  </div>
+  <div class="eac-card eac-card-base">
+    <p class="eac-card-label">目標票数</p>
+    <p id="card-target" class="eac-card-value eac-muted">—</p>
+    <p class="eac-card-unit">票</p>
+  </div>
+  <div class="eac-card eac-card-accent" id="card-accent-wrap">
+    <p class="eac-card-label">知名度の目標人数</p>
+    <p id="card-awareness" class="eac-card-value eac-muted">—</p>
+    <p class="eac-card-unit">人</p>
+  </div>
+</div>
+
+<div class="eac-panel" style="margin-bottom:1.5rem;">
+  <p class="eac-label" style="font-weight:500;">活動の進捗トラッカー</p>
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+    <label class="eac-unit">現在の知名度</label>
+    <input type="number" id="current" class="eac-input-sm" placeholder="例：1000" min="0" step="100" inputmode="numeric" />
+    <span class="eac-unit">人</span>
+  </div>
+  <div id="eac-progress-track">
+    <div id="eac-progress-bar"></div>
+  </div>
+  <div class="eac-progress-row">
+    <span id="progress-pct">—</span>
+    <span id="progress-remain">票数を入力してください</span>
+  </div>
+</div>
+
+<p class="eac-footer">計算式: 知名度目標 = 目標票数 ÷ 投票確率<br>目標票数 = 最低当選票数 × (1 + マージン率)</p>
+
+<script>
+function eacRecalc() {
+  var rawMin = document.getElementById('min-votes').value;
+  var minVotes = parseInt(rawMin) || 0;
+  var margin = parseInt(document.getElementById('margin').value) / 100;
+  var prob = parseInt(document.getElementById('prob').value) / 100;
+  var rawCurrent = document.getElementById('current').value;
+  var current = parseInt(rawCurrent) || 0;
+  var hasInput = rawMin !== '' && minVotes > 0;
+  var targetVotes = Math.round(minVotes * (1 + margin));
+  var awareness = (prob > 0 && hasInput) ? Math.round(targetVotes / prob) : 0;
+  var pct = awareness > 0 ? Math.min(100, Math.round(current / awareness * 100)) : 0;
+  var remain = Math.max(0, awareness - current);
+  var elMin = document.getElementById('card-min');
+  var elTarget = document.getElementById('card-target');
+  var elAwareness = document.getElementById('card-awareness');
+  var elAccent = document.getElementById('card-accent-wrap');
+  elMin.textContent = hasInput ? minVotes.toLocaleString() : '—';
+  elMin.className = 'eac-card-value ' + (hasInput ? 'eac-active-main' : 'eac-muted');
+  elTarget.textContent = hasInput ? targetVotes.toLocaleString() : '—';
+  elTarget.className = 'eac-card-value ' + (hasInput ? 'eac-active-main' : 'eac-muted');
+  elAwareness.textContent = hasInput ? awareness.toLocaleString() : '—';
+  elAwareness.className = 'eac-card-value ' + (hasInput ? 'eac-active-accent' : 'eac-muted');
+  elAccent.style.borderColor = hasInput ? '#d94444' : '#c0b0b0';
+  var bar = document.getElementById('eac-progress-bar');
+  bar.style.width = pct + '%';
+  bar.style.background = hasInput ? '#d94444' : '#e0c4b0';
+  if (!hasInput) {
+    document.getElementById('progress-pct').textContent = '—';
+    document.getElementById('progress-remain').textContent = '票数を入力してください';
+  } else if (rawCurrent === '') {
+    document.getElementById('progress-pct').textContent = '0% 達成';
+    document.getElementById('progress-remain').textContent = '残り ' + awareness.toLocaleString() + ' 人';
+  } else {
+    document.getElementById('progress-pct').textContent = pct + '% 達成';
+    document.getElementById('progress-remain').textContent = '残り ' + remain.toLocaleString() + ' 人';
+  }
+}
+document.getElementById('min-votes').addEventListener('input', eacRecalc);
+document.getElementById('current').addEventListener('input', eacRecalc);
+eacRecalc();
+</script>
+</body>
+</html>
